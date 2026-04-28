@@ -95,6 +95,42 @@
         }
       );
 
+      devShells = eachSystem (
+        system:
+        let
+          pkgs = pkgsFor.${system};
+
+          # FHS-wrapped bun: provides /lib64/ld-linux-x86-64.so.2 and other
+          # standard FHS paths so dynamically linked binaries from npm
+          # packages (e.g. node_modules/.bin/claude.exe from
+          # @anthropic-ai/claude-code) can run inside the dev shell without
+          # requiring system-wide nix-ld.
+          bun-fhs = pkgs.buildFHSEnv {
+            name = "bun";
+            targetPkgs = p: [
+              p.bun
+              p.nodejs_22
+              p.stdenv.cc.cc.lib
+              p.zlib
+              p.openssl
+              p.glibc
+            ];
+            runScript = "bun";
+          };
+        in
+        {
+          default = pkgs.mkShell {
+            buildInputs = [
+              bun-fhs
+              pkgs.bun2nix
+              pkgs.bun2nix.hook
+              pkgs.nodejs_22
+              pkgs.makeWrapper
+            ];
+          };
+        }
+      );
+
       overlays.default = final: prev: {
         meridian = self.packages.${final.system}.meridian;
       };
